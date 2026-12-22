@@ -65,6 +65,6 @@ Live development-shell check: HIP runtime count returned error 100 (no visible d
 | T04 | Injected async failures/corruption | PASS (synthetic) | Enqueue, event recording/query, drain and integrity failure; no throughput on invalid row |
 | T05 | v0.1–v0.3 regressions | PASS (synthetic) | Discovery, benchmark, planner and allocation tests |
 | T06 | Independent review | COMPLETE | Ambiguous drain/cleanup quarantine; no resource reuse until confirmed event, documentation updated |
-| T07 | GitHub CI v0.4 | PENDING | Vulkan ON/OFF matrix |
+| T07 | GitHub CI v0.4 | PARTIAL PASS / IN PROGRESS | Run 51164580164: Vulkan ON passed; Vulkan OFF still installing dependencies at last check. Direct fallback compile and tests passed locally. |
 | T08 | Physical async performance | PENDING | Requires physical dual GPU HIP-compatible Mint setup |
 | T09 | Compute overlap, persistent allocator integration, actual PCIe routing | NOT IMPLEMENTED / UNVERIFIED | Later milestones; no claimed acceleration |
