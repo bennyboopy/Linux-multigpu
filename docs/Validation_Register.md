@@ -49,7 +49,7 @@ Independent v0.2 review completed; findings addressed or recorded in Engineering
 | A03 | Synthetic HIP allocation CLI | PASS (synthetic) | Distinct capacities, 64-bit plan, insufficient budget, invalid targets, small commit, allocation and rollback failure, ambiguous cleanup |
 | A04 | Prior inventory and transfer regression | PASS (synthetic) | All v0.1/v0.2 fixture and transfer tests re-run; no physical GPU claims |
 | A05 | Independent code review | COMPLETE | Corrected cleanup-counter assertions; documented ambiguous ownership and backend constraints |
-| A06 | GitHub Actions v0.3 matrix | PENDING | Native Vulkan and non-Vulkan software builds |
+| A06 | GitHub Actions v0.3 matrix | PARTIAL PASS | Run 51161541190: Vulkan ON completed successfully; OFF still installing dependencies at handoff. Local direct non-Vulkan compile and synthetic tests passed. |
 | A07 | Physical RX 6800 allocation | PENDING | Needs compatible HIP runtime and real hardware |
 | A08 | Distributed CUDA/HIP/Vulkan pointer space, workload or inference | NOT IMPLEMENTED | Explicit independent HIP allocations only; model partitioning and scheduling in future |
 
