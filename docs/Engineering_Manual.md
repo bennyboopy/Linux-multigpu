@@ -1,5 +1,5 @@
 # OpenGPU Fabric — Engineering Manual
-Revision 0.3.0 | 2026-12-22 | Living project reference
+Revision 0.4.0 | 2026-12-22 | Living project reference
 
 ## Chapter 1 — Objective and scope
 
@@ -143,3 +143,38 @@ If allocation fails mid-transaction, previously acquired shards are released in 
 ### Review evidence
 
 Independent reviewer examined water-fill, overflow, plan validity, ownership, rollback, HIP memory ABI and cleanup semantics. Core planner tests exercise maximum uint64 request across capacities whose sum exceeds uint64. Mock HIP CLI tests cover asymmetric capacities, no-allocation plans, small commit, rollback, and combined rollback/cleanup errors. Corrected test expectations to count only confirmed releases; ambiguous free results are flagged separately. Synthetic HIP exposes CPU memory, not physical VRAM. This is a small, synchronous allocator foundation for v0.4, not an OS-level VRAM pool.
+
+## Chapter 9 — v0.4 bounded asynchronous transfer engine
+
+### Goals and state machine
+
+The v0.3 allocator owns explicitly separate GPU-local allocations. v0.4 adds a transport state machine, preparing for compute/communication scheduling. The diagnostic HipAsyncBackend currently owns its own pair of test buffers. The generic AsyncBackend contract binds two buffers by logical offsets; adapting to persistent v0.3 allocations is future integration, not a claim of current allocator/transfer interoperation.
+
+```text
+staged slot: idle -> source pending (D2H) -> source event complete
+          -> destination pending (H2D) -> destination event complete -> idle
+peer slot:   idle -> peer pending (source stream) -> completion event -> idle
+```
+
+Each slot has a portable pinned host buffer, nonblocking streams/events owned by source and destination devices, and at most one active request. Multiple slots can be outstanding at once; pipeline submission/polling can allow D2H of one chunk and H2D of another to overlap. The actual degree of hardware concurrency depends on device copy engines, topology and HIP runtime. Do not claim physical overlap or speedup from queue occupancy.
+
+### API and correctness
+
+AsyncTransferEngine is a single-host-thread bounded queue. Source and destination logical offsets and length are checked without arithmetic overflow. Reject overlapping active destination ranges and invalid routes. A full queue returns nullopt; a closed queue throws. Each accepted request receives a monotonically increasing ticket. poll() observes ready events and advances only the relevant stage; wait_one() may block on an active event if poll yields no completed ticket. Completions are delivered exactly once in observed completion order, not necessarily submission order. Backend must outlive engine; do not access bound buffers externally while work is pending.
+
+HIP ABI uses hipStreamCreateWithFlags(1), hipEventCreateWithFlags(2), hipMemcpyAsync, hipMemcpyPeerAsync and hipEventQuery/hipEventSynchronize. hipErrorNotReady (600) is pending, not error. Peer capability and source-side mapping are explicitly checked; unsupported peer is skipped, rather than silently rerouted. References: [HIP streams](https://rocm.docs.amd.com/projects/HIP/en/latest/doxygen/html/group___stream.html), [HIP events](https://rocm.docs.amd.com/projects/HIP/en/latest/doxygen/html/group___event.html), [HIP errors](https://rocm.docs.amd.com/projects/HIP/en/latest/reference/error_codes.html). Neither HIP API success nor event completion proves physical PCIe route.
+
+Before enqueue, record potentially active resources even if event recording or copy enqueue fails. Failure closes the engine and drains any potentially submitted operations; close() is idempotent and cancels outstanding logical tickets (only submitted legs are drained). A drain failure means resources might still be referenced by DMA. In that case the HIP diagnostic intentionally does not free streams, pinned memory, device allocations or unload HIP and does not retry ambiguous cleanup; terminate/recover process/context. The same conservative no-retry policy applies to ambiguous resource destruction. This is a fail-stop safety boundary, acceptable for a short-lived CLI, not for a long-lived service; a recoverable context strategy must precede such integration.
+
+### Measurement and physical commissioning
+
+The smoke benchmark initializes source using offset-dependent bytes and poisons destination with their complement. It submits a whole payload as identity-offset chunks, with a partial tail allowed, and verifies every destination byte using pinned readback after confirmation. Timing begins after setup and ends after all completions observed; no warmup, includes host submit/poll/wait overhead, excludes initialization, final verification and cleanup. Effective decimal GB/s is payload / single-pipeline elapsed time; staged copies move payload twice physically. Rows with error, incomplete copies or bad integrity suppress throughput. Peak in-flight measures outstanding tickets only.
+
+1. On Mint run scan; establish HIP device IDs and BDF, and run v0.2 synchronous transfer baseline. Do not force peer capability.
+2. Run v0.4 staged with small bytes/chunks, check integrity and confirmed cleanup.
+3. Compare slots 1, 2 and 4 at fixed payload/chunk, then peer if supported. Repeat and collect elapsed time, direction, link data and runtime versions. Measure actual concurrency/compute overlap separately in later scheduling experiments.
+4. Retain physical results and runtime error states. The simulated deferred-copy fixture intentionally returns NotReady before completion; no hardware timing or residency is inferred.
+
+### Independent review
+
+Reviewed stream/event direction and ABI, partial enqueue/record error pathways, deferred copy fixture integrity, bounds/backpressure and teardown. Confirmed closed queue throws instead of silently accepting; mock corruption is injected on the final staged leg so two bit flips cannot cancel. Explicit fail-stop drain policy documented; quarantine avoids premature destruction at the cost of resource retention until process exit. No production-ready or physical hardware claim.

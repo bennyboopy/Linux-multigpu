@@ -110,7 +110,7 @@ std::string quote(std::string_view s){
 }
 void report(const Options& o,const Outcome& r,bool synthetic){
     if(o.json){
-        std::cout<<"{\"schema_version\":1,\"version\":\"0.3.0\",\"synthetic\":"<<(synthetic?"true":"false")
+        std::cout<<"{\"schema_version\":1,\"version\":\"0.4.0\",\"synthetic\":"<<(synthetic?"true":"false")
                  <<",\"mode\":"<<quote(o.commit?"commit":"plan")<<",\"status\":"<<quote(r.status)
                  <<",\"requested_bytes\":"<<o.bytes<<",\"reserve_bytes\":"<<o.reserve<<",\"budgets\":[";
         bool first=true;
@@ -129,7 +129,7 @@ void report(const Options& o,const Outcome& r,bool synthetic){
                  <<",\"cleanup_failures\":"<<r.cleanup.failed<<",\"first_cleanup_error\":"<<r.cleanup.first_error
                  <<",\"contiguous_address_space\":false,\"detail\":"<<quote(r.detail)<<"}\n";
     }else{
-        std::cout<<"OpenGPU Fabric 0.3.0 "<<(synthetic?"SYNTHETIC HIP MOCK (NOT HARDWARE)":"HIP memory snapshot")<<"\n"
+        std::cout<<"OpenGPU Fabric 0.4.0 "<<(synthetic?"SYNTHETIC HIP MOCK (NOT HARDWARE)":"HIP memory snapshot")<<"\n"
                  <<(o.commit?"Allocate/release":"Plan only")<<": "<<r.status<<" | "<<o.bytes<<" bytes requested, "<<o.reserve<<" bytes reserve per GPU\n";
         for(const auto& row:r.budgets)std::cout<<"GPU "<<row.budget.device<<" ("<<row.bdf<<") free "<<row.budget.free_bytes<<" / "<<row.budget.total_bytes<<" bytes\n";
         for(const auto& s:r.plan.shards)std::cout<<"  GPU "<<s.device<<": logical offset "<<s.offset<<", "<<s.bytes<<" bytes\n";

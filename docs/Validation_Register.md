@@ -1,4 +1,4 @@
-# Validation Register — R0.3.0
+# Validation Register — R0.4.0
 2026-12-21
 
 | ID | Evidence / test | Status | Details |
@@ -49,8 +49,22 @@ Independent v0.2 review completed; findings addressed or recorded in Engineering
 | A03 | Synthetic HIP allocation CLI | PASS (synthetic) | Distinct capacities, 64-bit plan, insufficient budget, invalid targets, small commit, allocation and rollback failure, ambiguous cleanup |
 | A04 | Prior inventory and transfer regression | PASS (synthetic) | All v0.1/v0.2 fixture and transfer tests re-run; no physical GPU claims |
 | A05 | Independent code review | COMPLETE | Corrected cleanup-counter assertions; documented ambiguous ownership and backend constraints |
-| A06 | GitHub Actions v0.3 matrix | PARTIAL PASS | Run 51161541190: Vulkan ON completed successfully; OFF still installing dependencies at handoff. Local direct non-Vulkan compile and synthetic tests passed. |
+| A06 | GitHub Actions v0.3 matrix | PASS | Run 51161541190 completed successfully (both variants). Local non-Vulkan compile and synthetic tests also passed. |
 | A07 | Physical RX 6800 allocation | PENDING | Needs compatible HIP runtime and real hardware |
 | A08 | Distributed CUDA/HIP/Vulkan pointer space, workload or inference | NOT IMPLEMENTED | Explicit independent HIP allocations only; model partitioning and scheduling in future |
 
 Live development-shell check: HIP runtime count returned error 100 (no visible device); allocation command emitted an error report with zero allocated shards. No physical GPU used.
+
+## v0.4 evidence register — 2026-12-22
+
+| ID | Evidence / test | Status | Details |
+|---|---|---|---|
+| T01 | Direct fallback C++20 compile | PASS | -Wall -Wextra -Wpedantic -Werror |
+| T02 | Bounded queue core tests | PASS (software) | Deferred stages, out-of-order tickets, slot reuse, overlap/bounds, close, enqueue failure and failed drain |
+| T03 | Deferred HIP mock staged and peer | PASS (synthetic) | Separate stream/event ownership, odd-sized payload and tail, three in-flight chunks, full integrity verification |
+| T04 | Injected async failures/corruption | PASS (synthetic) | Enqueue, event recording/query, drain and integrity failure; no throughput on invalid row |
+| T05 | v0.1–v0.3 regressions | PASS (synthetic) | Discovery, benchmark, planner and allocation tests |
+| T06 | Independent review | COMPLETE | Ambiguous drain/cleanup quarantine; no resource reuse until confirmed event, documentation updated |
+| T07 | GitHub CI v0.4 | PENDING | Vulkan ON/OFF matrix |
+| T08 | Physical async performance | PENDING | Requires physical dual GPU HIP-compatible Mint setup |
+| T09 | Compute overlap, persistent allocator integration, actual PCIe routing | NOT IMPLEMENTED / UNVERIFIED | Later milestones; no claimed acceleration |

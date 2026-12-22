@@ -154,8 +154,8 @@ std::string quote(std::string_view s){
 }
 void results(const std::vector<Result>& rows,Api& a,const Options& o){
     std::cout<<std::setprecision(9);
-    if(o.json)std::cout<<"{\"schema_version\":1,\"version\":\"0.3.0\",\"synthetic\":"<<(a.synthetic?"true":"false")<<",\"physical_route_verified\":false,\"results\":[";
-    else std::cout<<"OpenGPU Fabric 0.3.0 "<<(a.synthetic?"SYNTHETIC HIP MOCK (NOT GPU MEASUREMENTS)":"HIP runtime measurements (physical PCIe route not verified)")<<"\n";
+    if(o.json)std::cout<<"{\"schema_version\":1,\"version\":\"0.4.0\",\"synthetic\":"<<(a.synthetic?"true":"false")<<",\"physical_route_verified\":false,\"results\":[";
+    else std::cout<<"OpenGPU Fabric 0.4.0 "<<(a.synthetic?"SYNTHETIC HIP MOCK (NOT GPU MEASUREMENTS)":"HIP runtime measurements (physical PCIe route not verified)")<<"\n";
     bool first=true;
     for(const auto& r:rows){
         auto sorted=r.us;std::sort(sorted.begin(),sorted.end());

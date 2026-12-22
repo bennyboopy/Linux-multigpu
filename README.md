@@ -1,8 +1,8 @@
-# OpenGPU Fabric v0.3.0
+# OpenGPU Fabric v0.4.0
 
 Linux multi-GPU AI userspace runtime foundation. Target: Linux Mint, AMD Radeon RX 6800 (RDNA2/gfx1030), eventually dual cards. The stock AMDGPU/KFD driver remains untouched.
 
-**This release discovers hardware, benchmarks transfers and plans/allocates a logical memory object split across separate GPU-owned VRAM shards using optional HIP. It does not create a contiguous shared VRAM address space, accelerate inference, or modify kernel drivers.**
+**This release discovers hardware, benchmarks synchronous and asynchronous transfers and plans/allocates a logical memory object split across separate GPU-owned VRAM shards using optional HIP. It does not create a contiguous shared VRAM address space, accelerate inference, or modify kernel drivers.**
 
 ## Quick start on Mint
 
@@ -74,9 +74,30 @@ The planner takes an exact byte request, device-local free/total memory snapshot
 
 Exit codes: 0 successful plan or complete allocate/release; 1 runtime, capacity, allocation or cleanup failure; 2 invalid syntax. Synthetic HIP fixture is labeled in output; no mock capacity is evidence of actual RX 6800 capacity.
 
+## v0.4 — Asynchronous transfer engine
+
+```bash
+# 64 MiB total, two outstanding chunks, 4 MiB per slot.
+./build/fabricctl async --src 0 --dst 1 --bytes 67108864 --chunk 4194304 --slots 2 --mode both --json
+# Compare single-slot and four-slot operation; use identical sizes and route.
+./build/fabricctl async --src 0 --dst 1 --bytes 67108864 --chunk 4194304 --slots 1 --mode staged
+./build/fabricctl async --src 0 --dst 1 --bytes 67108864 --chunk 4194304 --slots 4 --mode staged
+```
+
+- Bounded reusable slot pool with per-slot nonblocking source/destination HIP streams, completion events, and portable pinned host buffers.
+- Staged path: enqueue D2H on source, observe its completion, enqueue H2D on destination, return completion only after the destination event. Peer path: explicitly enable directional access and enqueue HIP peer async on source stream. Unsupported peer is skipped; no implicit staged fallback.
+- The single-host-thread engine exposes nonblocking submit (nullopt when full), poll, wait_one and close. Reject overlapping destination ranges and out-of-bounds transfers. Closing an active engine cancels tickets and drains submitted legs; it does not finish unsubmitted legs.
+- CLI owns two device buffers for the complete payload, initializes source and poisons destination, processes chunks (including partial tail), verifies every destination byte after synchronization. Pinned buffers are reused only after the corresponding transfer completes.
+- Effective GB/s is logical bytes / complete host-clock pipeline time (submission through final completion); setup/readback are excluded. No warmup in this CLI. Peak in-flight is queue occupancy, not proof of simultaneous hardware DMA. GPU computation overlap is not yet benchmarked. No direct PCIe route proof.
+- Explicit source, destination and byte count required. Limits: 256 MiB payload per GPU, 16 MiB chunk, 8 slots (up to 128 MiB pinned host memory), 1,048,576 chunks. The actual chunk is clamped to payload size. Test with small sizes first.
+- Nonzero drain means DMA safety is unconfirmed: backend quarantines allocations, streams, events, pinned buffers and runtime handle until process exit rather than risking use-after-free. Even cleanup errors after confirmed drain are reported without retry. Stop using the affected process/context. This explicit fail-stop HIP backend is for the short-lived diagnostic CLI, not a production long-lived service.
+- Synthetic mock uses CPU-memory deferred copies and fake event readiness; its timings are not hardware throughput.
+
+Exit: 0 any successful row and no errors; 1 runtime/transfer/verification/cleanup error (abort subsequent routes after error); 2 invalid input; 3 all requested routes skipped. JSON includes row statuses, completed chunks, peak queue occupancy, verified bytes and drain/cleanup error codes; throughput is null on invalid rows.
+
 ## Validation
 
-See [Engineering Manual](docs/Engineering_Manual.md), [Validation Register](docs/Validation_Register.md) and [Roadmap](docs/Roadmap.md). The v0.1 and v0.2 baseline CI passed. v0.3 direct compilation, planner/RAII tests and synthetic HIP tests passed locally; see the register for release validation. No physical GPU or working Vulkan ICD was exposed to the development environment. Physical dual-RX6800 transfer measurements are pending.
+See [Engineering Manual](docs/Engineering_Manual.md), [Validation Register](docs/Validation_Register.md) and [Roadmap](docs/Roadmap.md). The v0.1–v0.3 implementation CI passed. v0.4 direct compilation, queue and synthetic HIP tests passed locally; see the register for release validation. No physical GPU or working Vulkan ICD was exposed to the development environment. Physical dual-RX6800 transfer measurements are pending.
 
 ## Repository
 

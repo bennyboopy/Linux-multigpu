@@ -25,7 +25,7 @@ def run(*args, code=0, extra_env=None):
     return json.loads(p.stdout)
 
 plan = run("--bytes", str(3 * (1 << 30)))
-assert plan["version"] == "0.3.0" and plan["synthetic"] is True
+assert plan["version"] == "0.4.0" and plan["synthetic"] is True
 assert plan["mode"] == "plan" and plan["status"] == "ok"
 assert plan["requested_bytes"] == 3 * (1 << 30)
 assert [b["device"] for b in plan["budgets"]] == [0, 1, 2]
