@@ -1,0 +1,26 @@
+name: Tag verified v0.1 baseline
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tag-v0.1.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  tag:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Publish immutable baseline tag
+        run: |
+          set -eu
+          baseline=696e8630cc98062daaf210b6c06d270f99c1edc5
+          git fetch origin --tags
+          if git rev-parse --verify refs/tags/v0.1.0 >/dev/null 2>&1; then
+            test "$(git rev-list -n1 refs/tags/v0.1.0)" = "$baseline"
+          else
+            git tag v0.1.0 "$baseline"
+            git push origin refs/tags/v0.1.0
+          fi
