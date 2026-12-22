@@ -1,4 +1,4 @@
-# Validation Register — R0.1.0
+# Validation Register — R0.2.0
 2026-12-21
 
 | ID | Evidence / test | Status | Details |
@@ -15,7 +15,7 @@
 | V10 | Real P2P throughput, latency, integrity | NOT IMPLEMENTED | v0.2 scope |
 | V11 | Multi-GPU distributed memory/inference | NOT IMPLEMENTED | Subsequent versions |
 | V12 | Independent source review | COMPLETE | Findings incorporated or documented in engineering manual |
-| V13 | GitHub source publication and CI | CI result pending | Repository supplied by owner: bennyboopy/Linux-multigpu; CI matrix is included. Remote CI and physical GPU testing are separate. |
+| V13 | GitHub v0.1 publication and CI | PASS | All 20 files verified: 18 archive-identical, README and register publication/test updates. Run 50953482749 success. Tag v0.1.0 confirmed at 696e8630cc98062daaf210b6c06d270f99c1edc5. |
 
 ## Physical evidence collection template
 
@@ -24,3 +24,18 @@
 - PCI topology, IOMMU group, peer matrix from HIP when available
 - Attach JSON scan, lspci -tv, vulkaninfo --summary. Redact local hostnames if sharing.
 - Compare one GPU and dual GPU; classify unsupported, unavailable, capability reported, measured separately.
+
+## v0.2 evidence register — 2026-12-22
+
+| ID | Evidence / test | Status | Details |
+|---|---|---|---|
+| B01 | Direct C++20 fallback build | PASS | g++ -Wall -Wextra -Wpedantic -Werror; no Vulkan headers in current shell |
+| B02 | Existing inventory and HIP tests | PASS (synthetic) | PCI fixture and synthetic HIP discovery |
+| B03 | Transfer mock: sizes/directions/modes | PASS (synthetic) | CPU-backed HIP ABI; owner validation, staged and peer, reverse unsupported path, bounds, byte integrity |
+| B04 | Corruption, HIP API and cleanup failure injection | PASS (synthetic) | Nonzero exit, no throughput published for invalid row |
+| B05 | v0.2 GitHub CI | PENDING | Vulkan on/off matrix; software/fixture only |
+| B06 | Dual physical RX 6800 pinned staging | PENDING | Requires HIP-compatible system and two devices |
+| B07 | Physical HIP peer API / route proof | PENDING | Peer access may be unavailable; HIP API success does not prove PCIe route |
+| B08 | Inference speedup and shared VRAM | NOT IMPLEMENTED | Future releases |
+
+Independent v0.2 review completed; findings addressed or recorded in Engineering Manual Chapter 7.

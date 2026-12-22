@@ -9,3 +9,54 @@ extern "C" int hipDeviceCanAccessPeer(int* value,int a,int b){
     if(a==2 || b==2)return 1;
     *value=a==0 && b==1;return 0;
 }
+
+#include <cstdlib>
+#include <cstring>
+#include <map>
+namespace {
+int current=0;
+std::map<void*,int> allocations;
+std::map<void*,std::size_t> lengths;
+bool peer_enabled=false;
+bool valid(const void* p,int owner,std::size_t n){
+    auto it=allocations.find(const_cast<void*>(p));
+    return it!=allocations.end()&&it->second==owner&&lengths.at(it->first)>=n;
+}
+int allocate(void** p,std::size_t n,int owner){
+    *p=std::malloc(n);if(!*p)return 2;
+    allocations[*p]=owner; lengths[*p]=n;return 0;
+}
+int release(void* p,int owner){
+    if(!valid(p,owner,0))return 1;
+    allocations.erase(p);lengths.erase(p);std::free(p);return 0;
+}
+}
+extern "C" int fabric_mock_hip_marker(){return 1;}
+extern "C" int hipSetDevice(int d){if(d<0||d>=3)return 1;current=d;return 0;}
+extern "C" int hipDeviceSynchronize(){return 0;}
+extern "C" int hipMalloc(void** p,std::size_t n){return allocate(p,n,current);}
+extern "C" int hipFree(void* p){return release(p,current);}
+extern "C" int hipHostMalloc(void** p,std::size_t n,unsigned){return allocate(p,n,-1);}
+extern "C" int hipHostFree(void* p){int rc=release(p,-1);return rc?rc:(std::getenv("FABRIC_MOCK_CLEANUP_FAIL")?9:0);}
+extern "C" int hipMemset(void* p,int x,std::size_t n){if(!valid(p,current,n))return 1;std::memset(p,x,n);return 0;}
+extern "C" int hipMemcpy(void* d,const void* s,std::size_t n,int kind){
+    if(kind==1){if(!valid(s,-1,n)||!valid(d,current,n))return 1;}
+    else if(kind==2){if(!valid(d,-1,n)||!valid(s,current,n))return 1;}
+    else return 1;
+    std::memcpy(d,s,n);return 0;
+}
+extern "C" int hipDeviceEnablePeerAccess(int d,unsigned){
+    if(current!=0||d!=1||peer_enabled)return 1;
+    peer_enabled=true;return 0;
+}
+extern "C" int hipDeviceDisablePeerAccess(int d){
+    if(current!=0||d!=1||!peer_enabled)return 1;
+    peer_enabled=false;return 0;
+}
+extern "C" int hipMemcpyPeer(void* d,int dst,const void* s,int src,std::size_t n){
+    if(!peer_enabled||current!=src||src!=0||dst!=1||!valid(s,src,n)||!valid(d,dst,n))return 1;
+    if(std::getenv("FABRIC_MOCK_PEER_FAIL"))return 9;
+    std::memcpy(d,s,n);
+    if(std::getenv("FABRIC_MOCK_CORRUPT"))static_cast<unsigned char*>(d)[n-1]^=1;
+    return 0;
+}

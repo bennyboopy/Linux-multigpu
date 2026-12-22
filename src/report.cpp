@@ -21,7 +21,7 @@ std::string boolean(std::optional<bool> b){return b?(*b?"true":"false"):"null";}
 }
 std::string json(const Report& r){
     std::ostringstream o;
-    o<<"{\n\"schema_version\":1,\"version\":\"0.1.0\",\"simulated\":"<<(r.simulated?"true":"false")
+    o<<"{\n\"schema_version\":1,\"version\":\"0.2.0\",\"simulated\":"<<(r.simulated?"true":"false")
       <<",\n\"vulkan\":{\"status\":"<<q(r.vulkan.status)<<",\"devices\":[";
     bool first=true;
     for(auto& d:r.vulkan.devices){
@@ -55,7 +55,7 @@ std::string json(const Report& r){
     o<<"]},\n\"physical_p2p_tested\":false\n}\n";return o.str();
 }
 std::string human(const Report& r){
-    std::ostringstream o;o<<"OpenGPU Fabric 0.1.0"<<(r.simulated?" [SIMULATED PCI FIXTURE]":" [live inventory]")<<"\nVulkan: "<<r.vulkan.status<<'\n';
+    std::ostringstream o;o<<"OpenGPU Fabric 0.2.0"<<(r.simulated?" [SIMULATED PCI FIXTURE]":" [live inventory]")<<"\nVulkan: "<<r.vulkan.status<<'\n';
     std::set<std::string> counted;std::uint64_t sum=0;
     for(auto& d:r.vulkan.devices){
         o<<"  "<<d.name<<" ("<<d.type<<", "<<show(d.bdf)<<") Vulkan "<<d.api

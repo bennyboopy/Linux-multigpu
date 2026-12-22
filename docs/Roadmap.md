@@ -3,7 +3,7 @@
 | Release | Scope | Gate |
 |---|---|---|
 | 0.1 | Read-only inventory and diagnostics | Source builds, synthetic tests, then Mint baseline |
-| 0.2 | P2P and host-staged transfer benchmarks | Checksummed transfer round trips, timings and link records |
+| 0.2 | HIP peer and pinned host-staged transfer benchmarks (implemented) | Full-byte verification and synthetic tests pass; physical Mint baseline pending |
 | 0.3 | Distributed VRAM allocator | Ownership, capacity budgets, lifetime and failure tests |
 | 0.4 | Asynchronous transfer engine | Queue synchronization and integrity |
 | 0.5 | Compute scheduling experiments | Measured gains vs one GPU |

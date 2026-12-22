@@ -1,5 +1,5 @@
 # OpenGPU Fabric — Engineering Manual
-Revision 0.1.0 | 2026-12-21 | Living project reference
+Revision 0.2.0 | 2026-12-22 | Living project reference
 
 ## Chapter 1 — Objective and scope
 
@@ -30,7 +30,7 @@ fabricctl scan
    +--> structured Report --> human / JSON schema v1
 ```
 
-C++20 static library plus CLI. No sysfs writes, PCI configuration writes, kernel module install, firmware changes, privileged device operations, or IOMMU/ACS changes. HIP probes invoke existing runtime APIs only. Optional runtime libraries use normal Linux dynamic-linker search rules; use a trusted environment / LD_LIBRARY_PATH. Mock HIP lives only under the test build directory.
+C++20 static library plus CLI. No sysfs writes, PCI configuration writes, kernel module install, firmware changes, privileged device operations, or IOMMU/ACS changes. The v0.1 HIP inventory probes invoke existing runtime APIs only. The v0.2 benchmark uses temporary HIP allocations and peer-access mappings inside its own process. Optional runtime libraries use normal Linux dynamic-linker search rules; use a trusted environment / LD_LIBRARY_PATH. Mock HIP lives only under the test build directory.
 
 ### Identity and memory
 
@@ -69,3 +69,35 @@ v0.2: first build staged-host and native peer-copy comparisons, with verified de
 ## Chapter 6 — Review and release notes
 
 Independent lightweight reviewer examined PCI, Vulkan, HIP, CMake and output semantics. Findings: no critical issue identified in inspected logic; fixture coverage missing HIP asymmetry/BDF failures, potential edge-case malformed non-UTF-8 device strings, and need to clarify P2P vs topology. Added mock HIP ABI test (one directional positive, one negative, failed BDF/query); added graceful live sysfs error status; clarified capability vs physical DMA and memory semantics. GPU/ICD paths are compiled but not physically validated. Future work may add mocked Vulkan extension/property cases, JSON UTF-8 sanitization and broader hardware coverage. No unsupported claim of production readiness.
+
+## Chapter 7 — v0.2 transfer benchmark
+
+### Architecture
+
+```text
+Pinned staging: GPU A VRAM --> portable HIP pinned host buffer --> GPU B VRAM
+Peer API:       GPU A VRAM --> hipMemcpyPeer --> GPU B VRAM
+Validation:    GPU B VRAM --> pinned host buffer --> full-byte comparison
+```
+
+Dynamic HIP symbols preserve optional ROCm dependency. Required staging symbols: count, device select, synchronize, malloc/free, host malloc/free, memcpy, memset. Peer mode additionally requires capability, enable, disable and peer memcpy. The source device is the current copy agent for peer mode, and the peer mapping is enabled in the requested direction. A false directional query skips peer; errors are reported without staging fallback. Both GPU contexts are synchronized for the peer copy; staging synchronizes D2H and H2D separately. Portable pinned host allocation uses HIP host allocation flag 1.
+
+The benchmark is host-clock, synchronous, single transfer at a time. For each direction and size, allocate one buffer in each GPU context and one portable pinned host buffer; run an untimed warmup; then change source pattern, poison destination and host buffer, synchronize setup, time the logical transfer, synchronize completion, read back outside the timer and verify every byte. One logical payload divided by mean elapsed time gives decimal GB/s. Median/min/mean are latency metrics for that size, not bare wire latency. No concurrent transfer or collectives yet. API timing cannot prove actual PCIe routing even when peer access is enabled. Never infer physical route or hardware performance from a mock.
+
+Reference: [HIP memory API](https://rocm.docs.amd.com/projects/HIP/en/latest/doxygen/html/group___memory.html) describes copy and pinned-memory operations and notes that peer access affects staging behavior. The benchmark preserves the stock kernel driver and avoids modifying ACS, IOMMU, PCI or firmware. Runtime-specific support remains empirical.
+
+### Acceptance protocol
+
+1. Save scan output on both GPUs, including BDF and topology. Confirm requested HIP indices; check current/max endpoint link and upstream bridge paths.
+2. Run staged-only first with small sizes and 3 iterations; confirm complete integrity. Run both modes with 4 KiB, 1 MiB and 64 MiB, then reverse. Increase repetitions only after successful small tests.
+3. Collect exact Mint, kernel, ROCm/ICD, GPU clocks and model. Run at idle and with representative load separately. Compare effective throughput and latency only for identical mode, size and direction. No result when a row fails integrity.
+4. If peer mode is skipped, retain staged baseline. If peer API is successful but throughput suggests staging, investigate runtime behavior and collect hardware counters before claiming direct DMA. Do not force unsupported routing.
+5. Use measured results to prioritize allocator and inference scheduling; no hardware bridge or driver patch yet.
+
+### Release provenance
+
+Published v0.1 baseline commit: 696e8630cc98062daaf210b6c06d270f99c1edc5. Verified source files by Git blob SHA; all source/build/tests/CI/manual files matched archive; README and validation register had documented publication/test updates. GitHub CI run 50953482749 passed. Tag workflow run 50970883099 passed and remote v0.1.0 resolves to baseline commit. v0.2 builds on that source; no baseline history rewritten.
+
+### Independent v0.2 review
+
+Reviewer checked transfer direction, HIP function ABI, synchronization, memory ownership and exception cleanup, mock fidelity, CLI/JSON error semantics and timing interpretations. Confirmed hipMemcpyPeer signature and hipHostMallocPortable flag against published HIP API. Source-side mapping is intentional; hardware direction and actual route remain pending. Added explicit cleanup-error reporting and test injection, complementary poisoning to prevent false matches for one-byte transfers, and labeled mock HIP inventory. Mock synchronization is a no-op and cannot validate hardware scheduling. No physical performance is claimed.

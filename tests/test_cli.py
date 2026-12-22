@@ -9,7 +9,7 @@ def run(*args, code=0):
     p = subprocess.run([exe, *args], capture_output=True, text=True)
     assert p.returncode == code, (p.returncode, p.stdout, p.stderr)
     return p.stdout
-assert run("--version").strip() == "0.1.0"
+assert run("--version").strip() == "0.2.0"
 run("--help")
 run("scan", "--bad", code=2)
 with tempfile.TemporaryDirectory() as directory:

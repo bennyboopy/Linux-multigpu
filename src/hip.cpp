@@ -17,7 +17,7 @@ Hip probe_hip(){
     if(!count){out.status="HIP runtime missing count API";return out;}
     int n=0; int rc=count(&n);
     if(rc!=0 || n<0 || n>1024){out.status="HIP count failed: "+std::to_string(rc);return out;}
-    out.status="ok (capability only, no DMA tested)";
+    out.status=dlsym(lib,"fabric_mock_hip_marker")?"synthetic HIP mock (capability only, no DMA tested)":"ok (capability only, no DMA tested)";
     for(int i=0;i<n;++i){
         char id[64]{};
         if(bdf && bdf(id,sizeof(id),i)==0){
