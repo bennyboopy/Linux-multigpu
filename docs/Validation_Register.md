@@ -33,7 +33,7 @@
 | B02 | Existing inventory and HIP tests | PASS (synthetic) | PCI fixture and synthetic HIP discovery |
 | B03 | Transfer mock: sizes/directions/modes | PASS (synthetic) | CPU-backed HIP ABI; owner validation, staged and peer, reverse unsupported path, bounds, byte integrity |
 | B04 | Corruption, HIP API and cleanup failure injection | PASS (synthetic) | Nonzero exit, no throughput published for invalid row |
-| B05 | v0.2 GitHub CI | PENDING | Vulkan on/off matrix; software/fixture only |
+| B05 | v0.2 GitHub CI | PASS (software/fixture only) | Run 50971446339; Vulkan ON and OFF matrix completed successfully, including synthetic benchmark. No physical GPU measurements. |
 | B06 | Dual physical RX 6800 pinned staging | PENDING | Requires HIP-compatible system and two devices |
 | B07 | Physical HIP peer API / route proof | PENDING | Peer access may be unavailable; HIP API success does not prove PCIe route |
 | B08 | Inference speedup and shared VRAM | NOT IMPLEMENTED | Future releases |
