@@ -13,16 +13,22 @@ extern "C" int hipDeviceCanAccessPeer(int* value,int a,int b){
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <cstdint>
 namespace {
 int current=0;
 std::map<void*,int> allocations;
 std::map<void*,std::size_t> lengths;
+constexpr std::size_t GiB=std::size_t{1}<<30;
+constexpr std::size_t totals[]={16*GiB,8*GiB,4*GiB};
+constexpr std::size_t frees[]={14*GiB,6*GiB,3*GiB};
 bool peer_enabled=false;
+bool env_device(const char* name,int device){const char* s=std::getenv(name);return s&&std::atoi(s)==device;}
 bool valid(const void* p,int owner,std::size_t n){
     auto it=allocations.find(const_cast<void*>(p));
     return it!=allocations.end()&&it->second==owner&&lengths.at(it->first)>=n;
 }
 int allocate(void** p,std::size_t n,int owner){
+    if(owner>=0&&env_device("FABRIC_MOCK_ALLOC_FAIL_DEVICE",owner))return 2;
     *p=std::malloc(n);if(!*p)return 2;
     allocations[*p]=owner; lengths[*p]=n;return 0;
 }
@@ -30,12 +36,18 @@ int release(void* p,int owner){
     if(!valid(p,owner,0))return 1;
     allocations.erase(p);lengths.erase(p);std::free(p);return 0;
 }
+std::size_t live_bytes(int device){std::size_t n=0;for(const auto& x:lengths)if(allocations.at(x.first)==device)n+=x.second;return n;}
 }
 extern "C" int fabric_mock_hip_marker(){return 1;}
 extern "C" int hipSetDevice(int d){if(d<0||d>=3)return 1;current=d;return 0;}
 extern "C" int hipDeviceSynchronize(){return 0;}
+extern "C" int hipMemGetInfo(std::size_t* free_bytes,std::size_t* total_bytes){
+    if(!free_bytes||!total_bytes)return 1;
+    *total_bytes=totals[current];const auto used=live_bytes(current);
+    *free_bytes=used>=frees[current]?0:frees[current]-used;return 0;
+}
 extern "C" int hipMalloc(void** p,std::size_t n){return allocate(p,n,current);}
-extern "C" int hipFree(void* p){return release(p,current);}
+extern "C" int hipFree(void* p){int owner=current;int rc=release(p,owner);return rc?rc:(env_device("FABRIC_MOCK_ALLOC_FREE_FAIL_DEVICE",owner)?9:0);}
 extern "C" int hipHostMalloc(void** p,std::size_t n,unsigned){return allocate(p,n,-1);}
 extern "C" int hipHostFree(void* p){int rc=release(p,-1);return rc?rc:(std::getenv("FABRIC_MOCK_CLEANUP_FAIL")?9:0);}
 extern "C" int hipMemset(void* p,int x,std::size_t n){if(!valid(p,current,n))return 1;std::memset(p,x,n);return 0;}

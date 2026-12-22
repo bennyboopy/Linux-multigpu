@@ -1,4 +1,4 @@
-# Validation Register — R0.2.0
+# Validation Register — R0.3.0
 2026-12-21
 
 | ID | Evidence / test | Status | Details |
@@ -39,3 +39,18 @@
 | B08 | Inference speedup and shared VRAM | NOT IMPLEMENTED | Future releases |
 
 Independent v0.2 review completed; findings addressed or recorded in Engineering Manual Chapter 7.
+
+## v0.3 evidence register — 2026-12-22
+
+| ID | Evidence / test | Status | Details |
+|---|---|---|---|
+| A01 | C++20 fallback compile | PASS | g++ -Wall -Wextra -Wpedantic -Werror |
+| A02 | Core planner / ownership tests | PASS (software) | Balanced/capped/overflow/invalid layouts, stale budget, rollback, ownership, idempotent close, destructor and cleanup failure |
+| A03 | Synthetic HIP allocation CLI | PASS (synthetic) | Distinct capacities, 64-bit plan, insufficient budget, invalid targets, small commit, allocation and rollback failure, ambiguous cleanup |
+| A04 | Prior inventory and transfer regression | PASS (synthetic) | All v0.1/v0.2 fixture and transfer tests re-run; no physical GPU claims |
+| A05 | Independent code review | COMPLETE | Corrected cleanup-counter assertions; documented ambiguous ownership and backend constraints |
+| A06 | GitHub Actions v0.3 matrix | PENDING | Native Vulkan and non-Vulkan software builds |
+| A07 | Physical RX 6800 allocation | PENDING | Needs compatible HIP runtime and real hardware |
+| A08 | Distributed CUDA/HIP/Vulkan pointer space, workload or inference | NOT IMPLEMENTED | Explicit independent HIP allocations only; model partitioning and scheduling in future |
+
+Live development-shell check: HIP runtime count returned error 100 (no visible device); allocation command emitted an error report with zero allocated shards. No physical GPU used.

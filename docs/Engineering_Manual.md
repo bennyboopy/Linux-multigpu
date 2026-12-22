@@ -1,5 +1,5 @@
 # OpenGPU Fabric — Engineering Manual
-Revision 0.2.0 | 2026-12-22 | Living project reference
+Revision 0.3.0 | 2026-12-22 | Living project reference
 
 ## Chapter 1 — Objective and scope
 
@@ -101,3 +101,45 @@ Published v0.1 baseline commit: 696e8630cc98062daaf210b6c06d270f99c1edc5. Verifi
 ### Independent v0.2 review
 
 Reviewer checked transfer direction, HIP function ABI, synchronization, memory ownership and exception cleanup, mock fidelity, CLI/JSON error semantics and timing interpretations. Confirmed hipMemcpyPeer signature and hipHostMallocPortable flag against published HIP API. Source-side mapping is intentional; hardware direction and actual route remain pending. Added explicit cleanup-error reporting and test injection, complementary poisoning to prevent false matches for one-byte transfers, and labeled mock HIP inventory. Mock synchronization is a no-op and cannot validate hardware scheduling. No physical performance is claimed.
+
+
+## Chapter 8 — v0.3 distributed memory ownership
+
+### Concept and scope
+
+Represent one logical byte array as a list of nonempty device-local allocations. For example, a feasible 24 GiB request on two 16 GiB cards (with adequate current free memory and reserve) yields two 12 GiB logical shards:
+
+```text
+Logical byte offsets:  [0 ........... 12 GiB) [12 GiB ........ 24 GiB)
+    owner:                    GPU 0                   GPU 1
+    native address:         pointer A               pointer B
+```
+
+These pointers are independent HIP allocations. No universal pointer, PCIe BAR remapping, oversubscription, host spill, tensor layout, asynchronous queue or GPU-to-GPU transfer is introduced by the allocator. The v0.2 benchmark remains a separate command.
+
+### Memory budget and placement
+
+Use `hipMemGetInfo(size_t*, size_t*)` after selecting each HIP device. Free/total are runtime allocatable-byte observations, not immutable installed VRAM. Reference: [HIP memory API](https://rocm.docs.amd.com/projects/HIP/en/latest/doxygen/html/group___memory.html).
+For selected device i, capacity is max(0, free_i - reserve). Reject malformed budgets, duplicate device indices, zero requests and insufficient capacity. Check the requested capacity via saturating subtraction rather than summing potentially overflowing 64-bit capacities. Default reserve is 512 MiB per selected GPU; it is not a guarantee against races.
+
+Deterministic integer water-fill gives near-equal byte shares to unconstrained devices (one-byte rounding assigned in input order), removes capped devices, and redistributes remaining bytes. Allocation offsets are exact and contiguous in logical space. Each device has at most one shard per logical allocation. A device with no share is not allocated. The CLI rejects duplicate known BDFs, as separate logical devices may otherwise expose a shared physical budget; if a BDF is absent, the identity remains unverified.
+
+A `plan_allocation()` result is a snapshot, not a reservation. `DistributedAllocation` validates the entire layout before any allocation, rechecks each device budget and uses the backend to allocate sequentially. Allocation cannot be guaranteed from the snapshot: other processes may allocate, and a device may not satisfy one large contiguous allocation.
+
+### Ownership and failure
+
+The abstract AllocationBackend must return a non-null, exclusively owned pointer or throw without transferring ownership. The RAII owner is noncopyable/nonmovable; backend must outlive it; the caller is responsible for synchronizing all work using the shards before closing. Backend operations/owner are not internally thread-safe. Only the live owner has ownership; borrowed DeviceShard pointers and references become invalid after close/destruction. Multiple independent owners may use one backend sequentially; each rechecks current capacity.
+
+If allocation fails mid-transaction, previously acquired shards are released in reverse order and AllocationError carries the count and cleanup outcomes. Explicit close returns confirmed releases, failed/ambiguous releases and the first error code, then invalidates all borrowed handles. Failed frees are not retried because a runtime may report an error even after freeing a pointer; retrying could double-free. If cleanup is ambiguous, stop using the affected allocation and recover the process/context. Destructors perform best-effort cleanup without exposing errors; use explicit close for observability. Runtime errors from hipMalloc are treated as no ownership transferred, according to the backend contract; no attempt to free unspecified error-output pointers.
+
+### CLI commissioning
+
+1. Scan to identify HIP device indices and PCI BDF. Verify hardware and selected runtime.
+2. Plan-only with a 24 GiB request and 1 GiB per-GPU reserve as an example; no allocation occurs. Adjust based on measured free bytes.
+3. Commit a small 64 MiB total with explicit devices first. Confirm allocated_shards equals released_shards and cleanup_failures is zero. This is only a temporary allocate/free smoke test; it does not write/read memory, prove residency or measure physical VRAM bandwidth.
+4. Increase requested size in controlled steps if required, leaving headroom for model KV cache, scratch buffers, display and competing applications. Do not use reserve zero for normal workloads.
+5. Keep output with the v0.2 transfer results. Physical validation on target Mint system remains pending; mock capacities and CPU allocations do not describe real GPUs.
+
+### Review evidence
+
+Independent reviewer examined water-fill, overflow, plan validity, ownership, rollback, HIP memory ABI and cleanup semantics. Core planner tests exercise maximum uint64 request across capacities whose sum exceeds uint64. Mock HIP CLI tests cover asymmetric capacities, no-allocation plans, small commit, rollback, and combined rollback/cleanup errors. Corrected test expectations to count only confirmed releases; ambiguous free results are flagged separately. Synthetic HIP exposes CPU memory, not physical VRAM. This is a small, synchronous allocator foundation for v0.4, not an OS-level VRAM pool.
